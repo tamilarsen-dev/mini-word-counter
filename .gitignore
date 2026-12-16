@@ -1,0 +1,5 @@
+# Vitest reports and artifacts
+.vitest/
+
+node_modules/
+package-lock.json
