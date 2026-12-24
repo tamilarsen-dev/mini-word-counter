@@ -1,5 +1,5 @@
 import path from "node:path";
-import fs from "node:fs";
+import fs, { type ReadFileSyncOptionsWithStringEncoding } from "node:fs";
 import readLine from "node:readline";
 import process from "node:process";
 
@@ -13,6 +13,8 @@ const rl = readLine.createInterface({
   output: process.stdout,
 });
 
+let _fileName = "";
+
 function askUserFile(
   cb: (file: { filePath: string; fileName: string }) => void,
 ) {
@@ -23,50 +25,51 @@ function askUserFile(
     try {
       filePath = answer;
       rl.close();
-      fileName = path.win32.basename(filePath);
+      _fileName = path.win32.basename(filePath);
+      fileName = path.parse(filePath).name;
       cb({ filePath, fileName });
     } catch (e) {
       if (e instanceof Error && "code" in e) {
         const nodeError = e as NodeJS.ErrnoException;
         if (nodeError.code === "ENOENT")
-          console.log(`ERR: ${answer} was not found`);
+          console.error(`ERR: File with name "${answer}" was not found`);
+        else if (nodeError.code === "EISDIR") {
+          console.error(`ERR: File path not directory path`);
+        } else {
+          console.error(`ERR: Something went wrong`);
+        }
+      } else {
+        console.error(`ERR: Something went wrong`);
       }
     }
   });
 }
 
-function readUserFile(filePath: string): string {
-  const result = fs.readFileSync(filePath, "utf-8");
-  console.log("hasil baca: ", result);
+function readUserFile(
+  filePath: string,
+  formatFile: ReadFileSyncOptionsWithStringEncoding | BufferEncoding,
+): string {
+  const result = fs.readFileSync(filePath, formatFile);
   return result;
 }
 
 function processWord(data: string) {
   const cleaning = data
+    .toLowerCase()
+    .replaceAll(
+      /[^\p{L}\p{N}'`‘’-]|(?<![\p{L}\p{N}])['`‘’-]|['`‘’-](?![\p{L}\p{N}])/gu,
+      " ",
+    )
+    .split(" ")
+    .filter(Boolean);
 
-    .replaceAll("!", "")
-    .replaceAll(".", "")
-    .replaceAll(",", "")
-    .replaceAll("-", "\n")
-    .replaceAll(":", " ")
-    .replaceAll("\t", "\n")
-    .replaceAll("\r", "")
-    .replaceAll("\n", " ")
-    .replaceAll('"', "")
-    .trim()
-    .toLowerCase();
+  const wordCounter = cleaning.length;
+  const words: Record<string, number> = Object.create(null);
 
-  const result = cleaning.split(" ").filter((data) => data !== "");
-
-  const wordCounter = result.length;
-  const words: Record<string, number> = {};
-
-  result.forEach((val) => {
+  cleaning.forEach((val) => {
     if (!words[val]) words[val] = 0;
     ++words[val];
   });
-
-  console.log("Hasil proses", words);
 
   return {
     wordCounter: wordCounter,
@@ -76,13 +79,13 @@ function processWord(data: string) {
 
 function sortWords(
   words: Record<string, number>,
-  orderOfSort: "asc" | "dsc" = "asc",
+  orderOfSort: "asc" | "desc" = "desc",
 ): [string, number][] {
   let orderedData = Object.entries(words);
   if (orderOfSort === "asc") {
-    orderedData = Object.entries(words).sort(([, a], [, b]) => b - a);
-  } else {
     orderedData = Object.entries(words).sort(([, a], [, b]) => a - b);
+  } else {
+    orderedData = Object.entries(words).sort(([, a], [, b]) => b - a);
   }
   return orderedData;
 }
@@ -90,38 +93,51 @@ function sortWords(
 function formatOutput(data: WordProcessingResult): string {
   let str = "";
   let i = 1;
-  str += "Total word: " + data["wordCounter"] + "\n";
-  str += "Top 10 frequently appear words:\n";
+
+  str += "Total Words: " + data["wordCounter"] + "\n\n";
+  str += "Top 10 Most Frequent Words:\n\n";
 
   for (const [key, value] of data["topWords"]) {
     str += `${i}. ${key} -> ${value}\n`;
+    if (i === 10) break;
     ++i;
-    // if(i === 10) break;
   }
 
   return str;
 }
 
 function exportUserFile(fileName: string, data: WordProcessingResult) {
-  let filePath = `D:\\Computer Science\\Mini-Project\\word-counter\\out\\${fileName}.txt`;
+  let outputPath = path.join(process.cwd(), "output");
+  fs.mkdirSync(outputPath, { recursive: true });
 
-  // fs.open(filePath, "wx", (err, fd) => {
-  //   if (err) {
-  //     if (err.code === "EEXIST") {
-  //       console.error(`${fileName} already exist, try change name of the file`);
-  //       return;
-  //     }
-  //   }
-  //   fs.writeFileSync(filePath, formatOutput(data), "utf-8");
-  //   fs.close(fd, (err) => {
-  //     if (err) {
-  //       console.log(err.message);
-  //       return;
-  //     }
-  //     console.log(`File save at ${filePath}`);
-  //   });
-  // });
-  fs.writeFileSync(filePath, formatOutput(data), "utf-8");
+  let filePath = path.join(outputPath, `${fileName}.txt`);
+
+  let str = "";
+  str += "========== WORD COUNTER REPORT ==========\n\n";
+  str += `File: ${_fileName}\n\n`;
+  str += formatOutput(data);
+  str += "=========================================";
+
+  fs.open(filePath, "wx", (err, fd) => {
+    if (err) {
+      if (err.code === "EEXIST") {
+        console.error(`${fileName} already exist, try change name of the file`);
+        return;
+      } else {
+        console.error(`ERR: Cannot save file (${err.code})`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    fs.writeFileSync(filePath, str, "utf8");
+    fs.close(fd, (err) => {
+      if (err) {
+        console.error(err.message);
+        return;
+      }
+      console.log(`File save at ${filePath}`);
+    });
+  });
 }
 
 export {

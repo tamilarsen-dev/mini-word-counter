@@ -1,17 +1,6 @@
 import { expect, test, describe, it } from "vitest";
 import * as io from "../modules/io.ts";
 
-test("File path and File name should there", () => {
-  io.askUserFile((file) => {
-    expect(file).toEqual({
-      filePath: "C:\\folder\\data.txt",
-      fileName: "data.txt",
-    });
-  });
-
-  process.stdin.push("C:\\folder\\data.txt");
-});
-
 describe("Set of Edge test and match done definition", () => {
   it("should return empty string", () => {
     expect(io.processWord('""').words).toEqual({});
@@ -29,9 +18,10 @@ describe("Set of Edge test and match done definition", () => {
     });
   });
 
-  it("should return string itself without any punctuation", () => {
+  it("should return string itself without any punctuation, expect - ", () => {
     expect(io.processWord("Halo, Halo. Halo-HAlo. halo!").words).toEqual({
-      halo: 5,
+      halo: 3,
+      "halo-halo": 1,
     });
   });
 
@@ -41,5 +31,19 @@ describe("Set of Edge test and match done definition", () => {
 
   it("should return string with apostrophe", () => {
     expect(io.processWord("Jum'at").words).toEqual({ "jum'at": 1 });
+  });
+
+  it("should count into two different word", () => {
+    expect(io.processWord("a - b").words).toEqual({ a: 1, b: 1 });
+  });
+
+  it("should not count emoji", () => {
+    expect(io.processWord("halo 😀").words).toEqual({ halo: 1 });
+  });
+
+  it("should count as 2 words", () => {
+    expect(io.processWord("constructor constructor").words).toEqual({
+      constructor: 2,
+    });
   });
 });

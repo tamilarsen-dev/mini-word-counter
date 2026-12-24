@@ -1,6 +1,3 @@
-//objective: a program word counter that can read a file and output the result in txt file
-//word counter count a word and show top 10 words frequently appear
-
 import {
   askUserFile,
   readUserFile,
@@ -12,16 +9,15 @@ import {
 let filePath: string;
 let fileName: string;
 
-console.log("Welcome to Mini Counter-Words Project");
+console.log("Welcome to Mini Counter-Words");
 askUserFile((file) => {
   ((filePath = file.filePath), (fileName = file.fileName));
 
-  const data = readUserFile(filePath);
+  const data = readUserFile(filePath, "utf-8");
   const processOut = processWord(data);
-  const sortedWords = sortWords(processOut["words"], "asc");
-  // console.log(sortedWords, "\n", processOut["wordCounter"]);
+  const sortedWords = sortWords(processOut["words"], "desc");
 
-  exportUserFile("Arsen", {
+  exportUserFile(`${fileName}`, {
     wordCounter: processOut["wordCounter"],
     topWords: sortedWords,
   });
