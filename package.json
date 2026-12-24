@@ -6,9 +6,6 @@
   "author": "",
   "type": "module",
   "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "test": "vitest run"
   },
