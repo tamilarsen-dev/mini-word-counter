@@ -29,6 +29,7 @@ function askUserFile(
       fileName = path.parse(filePath).name;
       cb({ filePath, fileName });
     } catch (e) {
+      process.exitCode = 1;
       if (e instanceof Error && "code" in e) {
         const nodeError = e as NodeJS.ErrnoException;
         if (nodeError.code === "ENOENT")
@@ -122,7 +123,6 @@ function exportUserFile(fileName: string, data: WordProcessingResult) {
     if (err) {
       if (err.code === "EEXIST") {
         console.error(`${fileName} already exist, try change name of the file`);
-        return;
       } else {
         console.error(`ERR: Cannot save file (${err.code})`);
       }
